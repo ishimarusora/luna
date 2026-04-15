@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Luna">
+  <meta name="theme-color" content="#0d0b1e">
+  <title>Luna - English AI</title>
+  <link rel="manifest" href="manifest.json">
+
+  <!-- PWA icons (inline SVG as data URI for self-contained file) -->
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230d0b1e'/%3E%3Ctext y='.9em' font-size='72' x='12'%3E🌙%3C/text%3E%3C/svg%3E">
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; overflow: hidden; }
+    body {
+      background: #0d0b1e;
+      color: #f0eaff;
+      font-family: 'Outfit', 'Hiragino Sans', sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      height: 100dvh;
+    }
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-thumb { background: #3b1d8a; border-radius: 2px; }
+
+    @keyframes ripple { 0% { transform: scale(1); opacity: 0.5; } 100% { transform: scale(2.4); opacity: 0; } }
+    @keyframes bounce { 0%,80%,100% { transform: translateY(0); opacity:0.4; } 40% { transform: translateY(-6px); opacity:1; } }
+    @keyframes fadeUp { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+    @keyframes glow { 0%,100% { box-shadow:0 0 20px rgba(124,58,237,0.4); } 50% { box-shadow:0 0 36px rgba(167,139,250,0.65); } }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .msg { animation: fadeUp 0.28s ease forwards; }
+
+    #app {
+      width: 100%;
+      max-width: 640px;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding: env(safe-area-inset-top, 12px) 0 env(safe-area-inset-bottom, 0) 0;
+    }
+
+    /* Header */
+    #header {
+      padding: 14px 18px 0;
+      flex-shrink: 0;
+    }
+    #header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    #logo { display: flex; align-items: center; gap: 10px; }
+    #logo-icon { font-size: 24px; filter: drop-shadow(0 0 8px rgba(167,139,250,0.6)); }
+    #logo-name { font-size: 1.2em; font-weight: 700; }
+    #logo-sub { font-size: 0.64em; color: #6d28d9; letter-spacing: 0.12em; text-transform: uppercase; }
+    #header-right { display: flex; align-items: center; gap: 8px; }
+    #level-badge {
+      font-size: 0.78em; color: #a78bfa;
+      background: rgba(124,58,237,0.15);
+      border: 1px solid rgba(124,58,237,0.3);
+      border-radius: 20px; padding: 3px 10px;
+      display: none;
+    }
+    #reset-btn {
+      background: transparent;
+      border: 1px solid rgba(109,40,217,0.35);
+      border-radius: 20px; padding: 4px 12px;
+      color: #7c3aed; font-size: 0.75em;
+      cursor: pointer; font-family: inherit;
+      display: none;
+    }
+    #divider {
+      height: 1px;
+      background: linear-gradient(90deg,transparent,rgba(124,58,237,0.3),transparent);
+      margin: 12px 0;
+    }
+
+    /* Welcome screen */
+    #welcome {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 28px;
+      text-align: center;
+    }
+    #welcome-icon { font-size: 3.6em; margin-bottom: 18px; filter: drop-shadow(0 0 18px rgba(167,139,250,0.5)); }
+    #welcome h1 {
+      font-size: 1.8em; font-weight: 700; margin-bottom: 10px;
+      background: linear-gradient(135deg,#e9d5ff,#a78bfa);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      line-height: 1.3;
+    }
+    #welcome p { color: #6b7280; font-size: 0.86em; line-height: 2; margin-bottom: 10px; }
+    #welcome .sub { color: #4b3f72; font-size: 0.78em; margin-bottom: 32px; }
+    #start-btn {
+      background: linear-gradient(135deg,#7c3aed,#4c1d95);
+      border: none; border-radius: 50px; padding: 15px 42px;
+      font-size: 1em; font-weight: 600; color: #fff;
+      cursor: pointer; animation: glow 3s ease-in-out infinite;
+      font-family: inherit;
+    }
+
+    /* Chat screen */
+    #chat { flex: 1; display: none; flex-direction: column; padding: 0 18px 16px; min-height: 0; }
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 8px;
+      min-height: 0;
+    }
+    .bubble-row {
+      display: flex;
+      margin-bottom: 14px;
+      align-items: flex-end;
+      gap: 7px;
+    }
+    .bubble-row.user { justify-content: flex-end; }
+    .bubble-row.luna { justify-content: flex-start; }
+    .avatar {
+      width: 28px; height: 28px; border-radius: 50%;
+      background: linear-gradient(135deg,#7c3aed,#3b1d8a);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.85em; flex-shrink: 0;
+    }
+    .bubble {
+      max-width: 78%;
+      border-radius: 16px;
+      padding: 10px 14px;
+      font-size: 0.87em;
+      line-height: 1.7;
+    }
+    .bubble.user {
+      background: linear-gradient(135deg,#6d28d9,#4c1d95);
+      color: #fff;
+      border-radius: 16px 16px 4px 16px;
+    }
+    .bubble.luna {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.08);
+      color: #ddd6fe;
+      border-radius: 16px 16px 16px 4px;
+    }
+    .tip {
+      display: block; margin-top: 9px; font-size: 0.78em;
+      color: #a78bfa; background: rgba(167,139,250,0.07);
+      border-radius: 7px; padding: 6px 10px;
+      border-left: 3px solid #7c3aed; line-height: 1.6;
+    }
+    #typing-row { display: none; }
+
+    #error-box {
+      padding: 7px 12px;
+      background: rgba(239,68,68,0.1);
+      border: 1px solid rgba(239,68,68,0.2);
+      border-radius: 9px; font-size: 0.75em;
+      color: #f87171; margin-bottom: 8px;
+      text-align: center; display: none;
+    }
+    #transcript-box {
+      margin-bottom: 10px; padding: 8px 12px;
+      background: rgba(124,58,237,0.1);
+      border: 1px solid rgba(124,58,237,0.35);
+      border-radius: 10px; font-size: 0.82em;
+      color: #c4b5fd; line-height: 1.5; min-height: 36px;
+      display: none;
+    }
+
+    /* Input row */
+    #input-row { display: flex; gap: 10px; align-items: center; flex-shrink: 0; }
+    #input-wrap {
+      flex: 1; display: flex;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 24px; overflow: hidden; align-items: center;
+    }
+    #text-input {
+      flex: 1; background: transparent; border: none; outline: none;
+      padding: 12px 16px; font-size: 0.88em; color: #f0eaff;
+      font-family: inherit;
+    }
+    #text-input::placeholder { color: #4b3f72; }
+    #send-btn {
+      background: transparent; border: none; padding: 10px 14px;
+      font-size: 1.2em; cursor: pointer; opacity: 0.3;
+      transition: all 0.15s; color: #a78bfa;
+    }
+    #send-btn.active { opacity: 1; }
+
+    #mic-wrap { position: relative; flex-shrink: 0; }
+    .ripple-ring {
+      position: absolute; inset: 0; border-radius: 50%;
+      border: 2px solid rgba(239,68,68,0.5);
+      animation: ripple 1.4s ease-out infinite;
+      pointer-events: none; display: none;
+    }
+    #mic-btn {
+      width: 52px; height: 52px; border-radius: 50%;
+      background: linear-gradient(135deg,#7c3aed,#4c1d95);
+      border: none; cursor: pointer; font-size: 1.4em;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.2s;
+      box-shadow: 0 3px 16px rgba(124,58,237,0.5);
+      position: relative; z-index: 2;
+    }
+    #mic-btn.listening { background: linear-gradient(135deg,#dc2626,#991b1b); box-shadow: 0 0 0 4px rgba(220,38,38,0.2); }
+    #mic-btn.speaking { background: linear-gradient(135deg,#059669,#064e3b); }
+    #mic-btn.loading { opacity: 0.45; }
+
+    #hint {
+      text-align: center; margin-top: 6px;
+      font-size: 0.68em; color: #3b1d8a;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <!-- Header -->
+  <div id="header">
+    <div id="header-inner">
+      <div id="logo">
+        <span id="logo-icon">🌙</span>
+        <div>
+          <div id="logo-name">Luna</div>
+          <div id="logo-sub">English Conversation AI</div>
+        </div>
+      </div>
+      <div id="header-right">
+        <span id="level-badge">🌱 入門</span>
+        <button id="reset-btn">リセット</button>
+      </div>
+    </div>
+    <div id="divider"></div>
+  </div>
+
+  <!-- Welcome -->
+  <div id="welcome">
+    <div id="welcome-icon">🌙</div>
+    <h1>Lunaと英会話を<br>始めよう</h1>
+    <p>話題はLunaが考えます。<br>最初はとても簡単な英語からスタート。<br>会話が続くほど少しずつレベルアップ！</p>
+    <p class="sub">🎙️ マイク または ⌨️ テキスト入力で返事できます</p>
+    <button id="start-btn">会話をスタート ✨</button>
+  </div>
+
+  <!-- Chat -->
+  <div id="chat">
+    <div id="messages"></div>
+
+    <div id="error-box"></div>
+    <div id="transcript-box"></div>
+
+    <div id="input-row">
+      <div id="input-wrap">
+        <input id="text-input" type="text" placeholder="英語でタイプ..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+        <button id="send-btn">➤</button>
+      </div>
+      <div id="mic-wrap">
+        <div class="ripple-ring" id="ripple1"></div>
+        <div class="ripple-ring" id="ripple2" style="animation-delay:0.45s"></div>
+        <button id="mic-btn">🎙️</button>
+      </div>
+    </div>
+    <div id="hint">🎙️ タップで音声入力　⌨️ テキスト入力も可</div>
+  </div>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────
+let messages = [];
+let level = 1;
+let exchangeCount = 0;
+let isListening = false;
+let isSpeaking = false;
+let isLoading = false;
+let recognition = null;
+let voices = [];
+
+// ── Prompt ─────────────────────────────────────────────
+const makeSystemPrompt = (lv) => `You are Luna, a friendly English conversation tutor for Japanese learners.
+Current student level: ${lv}/5 (1=absolute beginner, 5=advanced)
+Adjust your language to this level:
+- Level 1: Very short sentences, basic words only. Max 1 simple question.
+- Level 2: Simple sentences, common vocabulary, present/past tense.
+- Level 3: Natural sentences, some idioms, mixed tenses.
+- Level 4: Natural conversation, phrasal verbs, nuanced expressions.
+- Level 5: Native-like conversation, complex grammar, slang OK.
+Rules:
+- Always respond in English
+- Always end with one question appropriate for the level
+- After your reply add "💡 Tip:" with one short grammar/vocab note in Japanese
+- Keep replies short: 1–3 sentences + one question
+- Be warm and encouraging
+- Correct mistakes in the Tip only
+- Every 4–5 exchanges naturally shift to a new topic`;
+
+const OPENER = "Start the conversation at level 1. Ask one very simple, fun question in basic English. Keep it to one short sentence.";
+
+// ── DOM refs ───────────────────────────────────────────
+const $welcome  = document.getElementById('welcome');
+const $chat     = document.getElementById('chat');
+const $messages = document.getElementById('messages');
+const $error    = document.getElementById('error-box');
+const $trans    = document.getElementById('transcript-box');
+const $input    = document.getElementById('text-input');
+const $sendBtn  = document.getElementById('send-btn');
+const $micBtn   = document.getElementById('mic-btn');
+const $hint     = document.getElementById('hint');
+const $level    = document.getElementById('level-badge');
+const $reset    = document.getElementById('reset-btn');
+const $ripple1  = document.getElementById('ripple1');
+const $ripple2  = document.getElementById('ripple2');
+
+// ── Voices ─────────────────────────────────────────────
+const loadVoices = () => {
+  const v = speechSynthesis.getVoices();
+  if (v.length) voices = v;
+};
+loadVoices();
+speechSynthesis.onvoiceschanged = loadVoices;
+
+// ── Speak ──────────────────────────────────────────────
+function speak(text) {
+  speechSynthesis.cancel();
+  const clean = text.replace(/💡 Tip:[\s\S]*$/, '').trim();
+  setTimeout(() => {
+    const u = new SpeechSynthesisUtterance(clean);
+    u.lang = 'en-US'; u.rate = 0.88; u.pitch = 1.05;
+    const pick = voices.find(v => v.lang.startsWith('en') &&
+      (v.name.includes('Samantha') || v.name.includes('Karen') ||
+       v.name.includes('Google US English') || v.name.includes('Zoe')))
+      || voices.find(v => v.lang === 'en-US')
+      || voices.find(v => v.lang.startsWith('en'));
+    if (pick) u.voice = pick;
+    u.onstart = () => { isSpeaking = true; updateMicBtn(); };
+    u.onend   = () => { isSpeaking = false; updateMicBtn(); };
+    u.onerror = () => { isSpeaking = false; updateMicBtn(); };
+    speechSynthesis.speak(u);
+  }, 150);
+}
+
+// ── API ────────────────────────────────────────────────
+async function callClaude(userText) {
+  isLoading = true;
+  updateMicBtn();
+  showError('');
+
+  const apiMsgs = messages.map(m => ({ role: m.role, content: m.content }));
+  if (userText) apiMsgs.push({ role: 'user', content: userText });
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'anthropic-dangerous-direct-browser-access': 'true',
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-5',
+        max_tokens: 512,
+        system: makeSystemPrompt(level),
+        messages: apiMsgs,
+      }),
+    });
+    if (!res.ok) {
+      const t = await res.text();
+      throw new Error('HTTP ' + res.status + ': ' + t.slice(0, 150));
+    }
+    const data = await res.json();
+    const reply = (data.content || []).map(b => b.text || '').join('') || "Could you say that again?";
+
+    if (userText) {
+      messages.push({ role: 'user', content: userText });
+      messages.push({ role: 'assistant', content: reply });
+      exchangeCount++;
+      if (exchangeCount % 3 === 0 && level < 5) {
+        level = Math.min(level + 1, 5);
+        updateLevelBadge();
+      }
+    } else {
+      messages = [{ role: 'assistant', content: reply }];
+    }
+    renderMessages();
+    speak(reply);
+  } catch (e) {
+    showError('エラー: ' + (e.message || String(e)));
+  } finally {
+    isLoading = false;
+    updateMicBtn();
+  }
+}
+
+// ── Render ─────────────────────────────────────────────
+function renderMessages() {
+  $messages.innerHTML = '';
+  messages.forEach(m => {
+    const row = document.createElement('div');
+    row.className = 'bubble-row msg ' + (m.role === 'user' ? 'user' : 'luna');
+
+    if (m.role === 'assistant') {
+      const av = document.createElement('div');
+      av.className = 'avatar'; av.textContent = '🌙';
+      row.appendChild(av);
+    }
+
+    const bub = document.createElement('div');
+    bub.className = 'bubble ' + (m.role === 'user' ? 'user' : 'luna');
+
+    if (m.role === 'assistant') {
+      const parts = m.content.split(/(💡 Tip:[\s\S]*)/);
+      const main = document.createElement('span');
+      main.textContent = parts[0].trim();
+      bub.appendChild(main);
+      if (parts[1]) {
+        const tip = document.createElement('span');
+        tip.className = 'tip'; tip.textContent = parts[1];
+        bub.appendChild(tip);
+      }
+    } else {
+      bub.textContent = m.content;
+    }
+    row.appendChild(bub);
+    $messages.appendChild(row);
+  });
+
+  // Typing indicator
+  if (isLoading) {
+    const row = document.createElement('div');
+    row.className = 'bubble-row luna msg'; row.id = 'typing-row';
+    const av = document.createElement('div');
+    av.className = 'avatar'; av.textContent = '🌙';
+    row.appendChild(av);
+    const bub = document.createElement('div');
+    bub.className = 'bubble luna';
+    bub.style.padding = '13px 16px';
+    bub.innerHTML = '<div style="display:flex;gap:4px">' +
+      [0,0.15,0.3].map(d => `<div style="width:6px;height:6px;border-radius:50%;background:#7c3aed;animation:bounce 1s ease-in-out ${d}s infinite"></div>`).join('') +
+      '</div>';
+    row.appendChild(bub);
+    $messages.appendChild(row);
+  }
+  $messages.scrollTop = $messages.scrollHeight;
+}
+
+// ── Mic ────────────────────────────────────────────────
+function updateMicBtn() {
+  $micBtn.classList.remove('listening','speaking','loading');
+  if (isListening) {
+    $micBtn.classList.add('listening');
+    $micBtn.textContent = '⏹';
+    $ripple1.style.display = $ripple2.style.display = 'block';
+    $hint.textContent = 'もう一度タップで送信';
+  } else if (isSpeaking) {
+    $micBtn.classList.add('speaking');
+    $micBtn.textContent = '🔊';
+    $ripple1.style.display = $ripple2.style.display = 'none';
+    $hint.textContent = 'Lunaが話しています...';
+  } else if (isLoading) {
+    $micBtn.classList.add('loading');
+    $micBtn.textContent = '🎙️';
+    $ripple1.style.display = $ripple2.style.display = 'none';
+    $hint.textContent = '考え中...';
+  } else {
+    $micBtn.textContent = '🎙️';
+    $ripple1.style.display = $ripple2.style.display = 'none';
+    $hint.textContent = '🎙️ タップで音声入力　⌨️ テキスト入力も可';
+  }
+}
+
+function startRecognition() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { showError('このブラウザは音声入力非対応です'); return; }
+  recognition = new SR();
+  recognition.lang = 'en-US';
+  recognition.interimResults = true;
+  recognition.continuous = false;
+
+  let interim = '';
+  recognition.onstart = () => {
+    isListening = true; interim = '';
+    $trans.style.display = 'block'; $trans.textContent = '🎙️ 聞いています...';
+    updateMicBtn(); showError('');
+  };
+  recognition.onresult = (e) => {
+    interim = Array.from(e.results).map(r => r[0].transcript).join('');
+    $trans.textContent = interim;
+  };
+  recognition.onend = () => {
+    isListening = false;
+    $trans.style.display = 'none';
+    updateMicBtn();
+    if (interim.trim()) callClaude(interim.trim());
+  };
+  recognition.onerror = (e) => {
+    isListening = false; $trans.style.display = 'none'; updateMicBtn();
+    const msg = e.error || 'unknown';
+    if (msg === 'not-allowed') showError('マイクの使用が拒否されました。ブラウザ設定でマイクを許可してください。');
+    else if (msg === 'no-speech') showError('音声が検出されませんでした。もう一度お試しください。');
+    else showError('マイクエラー: ' + msg);
+  };
+  try { recognition.start(); } catch(e) { isListening = false; showError('マイク起動失敗: ' + e.message); updateMicBtn(); }
+}
+
+function toggleMic() {
+  showError('');
+  if (isListening) { recognition?.stop(); return; }
+  if (isLoading || isSpeaking) return;
+  speechSynthesis.cancel(); isSpeaking = false;
+
+  if (navigator.mediaDevices?.getUserMedia) {
+    navigator.mediaDevices.getUserMedia({ audio: true })
+      .then(() => startRecognition())
+      .catch(e => showError('マイクアクセスが拒否されました。Safariの設定 → このサイト → マイクを「許可」にしてください。'));
+  } else {
+    startRecognition();
+  }
+}
+
+// ── UI helpers ─────────────────────────────────────────
+function showError(msg) {
+  $error.textContent = msg;
+  $error.style.display = msg ? 'block' : 'none';
+}
+
+function updateLevelBadge() {
+  const labels = ['','🌱 入門','🌿 初級','🌳 中級','🌟 上級','🔥 ネイティブ'];
+  $level.textContent = labels[level];
+}
+
+// ── Start ──────────────────────────────────────────────
+document.getElementById('start-btn').addEventListener('click', () => {
+  // Unlock audio on user gesture
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (AC) { try { new AC().resume(); } catch(_) {} }
+  const w = new SpeechSynthesisUtterance(' ');
+  w.volume = 0; speechSynthesis.speak(w);
+
+  $welcome.style.display = 'none';
+  $chat.style.display = 'flex';
+  $level.style.display = 'inline';
+  $reset.style.display = 'inline';
+  updateLevelBadge();
+  callClaude(null);
+});
+
+// ── Reset ──────────────────────────────────────────────
+$reset.addEventListener('click', () => {
+  speechSynthesis.cancel();
+  try { recognition?.stop(); } catch(_) {}
+  messages = []; level = 1; exchangeCount = 0;
+  isListening = false; isSpeaking = false; isLoading = false;
+  $messages.innerHTML = ''; showError(''); $input.value = '';
+  $trans.style.display = 'none';
+  $chat.style.display = 'none';
+  $welcome.style.display = 'flex';
+  $level.style.display = $reset.style.display = 'none';
+  updateMicBtn();
+});
+
+// ── Send text ──────────────────────────────────────────
+function doSend() {
+  const t = $input.value.trim();
+  if (!t || isLoading) return;
+  $input.value = ''; $sendBtn.classList.remove('active');
+  callClaude(t);
+}
+$sendBtn.addEventListener('click', doSend);
+$input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doSend(); } });
+$input.addEventListener('input', () => {
+  $sendBtn.classList.toggle('active', $input.value.trim().length > 0);
+});
+
+// ── Mic ────────────────────────────────────────────────
+$micBtn.addEventListener('click', toggleMic);
+
+// ── Render loop (for loading state) ───────────────────
+const origCallClaude = callClaude;
+</script>
+</body>
+</html>
